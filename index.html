@@ -2289,6 +2289,234 @@ svg.leaflet-image-layer.leaflet-interactive path {
             padding-top: 4px;
         }
 
+        /* =====================================================================
+           Дизайн v4 «Прилад»: спокійний графіт, один сигнальний акцент,
+           суцільні поверхні замість важкого скла, єдина сітка відступів 4/8,
+           єдині радіуси, цифри — заокруглений шрифт із табличними цифрами.
+           ===================================================================== */
+        :root {
+            --font-num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --surface: rgba(255, 255, 255, 0.9);
+            --surface-solid: #ffffff;
+            --raised: #ffffff;
+            --ink: #0d1117;
+            --ink-2: #434c5a;
+            --muted: #8a93a1;
+            --line: rgba(13, 17, 23, 0.08);
+            --fill: rgba(13, 17, 23, 0.045);
+            --fill-2: rgba(13, 17, 23, 0.08);
+            --accent: #ff5a1f;
+            --accent-soft: rgba(255, 90, 31, 0.12);
+            --primary: #0d1117;
+            --card: #f2f3f5;
+            --card-line: transparent;
+            --cta-1: #ff5a1f;
+            --cta-2: #ff5a1f;
+            --shadow: 0 0 0 0.5px rgba(13, 17, 23, 0.07), 0 2px 6px -2px rgba(13, 17, 23, 0.08), 0 16px 36px -14px rgba(13, 17, 23, 0.3);
+            --shadow-sm: 0 0 0 0.5px rgba(13, 17, 23, 0.07), 0 6px 16px -6px rgba(13, 17, 23, 0.22);
+            --blur: blur(20px) saturate(170%);
+            --r-xl: 26px;
+            --r-lg: 18px;
+            --r-md: 14px;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --surface: rgba(21, 24, 30, 0.9);
+                --surface-solid: #15181e;
+                --raised: #1d2128;
+                --ink: #f3f5f8;
+                --ink-2: #c3c9d2;
+                --muted: #8c95a3;
+                --line: rgba(255, 255, 255, 0.08);
+                --fill: rgba(255, 255, 255, 0.06);
+                --fill-2: rgba(255, 255, 255, 0.1);
+                --accent: #ff6a33;
+                --accent-soft: rgba(255, 106, 51, 0.16);
+                --primary: #f3f5f8;
+                --card: rgba(255, 255, 255, 0.06);
+                --cta-1: #ff6a33;
+                --cta-2: #ff6a33;
+                --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 16px 36px -12px rgba(0, 0, 0, 0.75);
+                --shadow-sm: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 6px 16px -6px rgba(0, 0, 0, 0.6);
+            }
+        }
+        :root.ui-dark {
+            --surface: rgba(21, 24, 30, 0.9);
+            --surface-solid: #15181e;
+            --raised: #1d2128;
+            --ink: #f3f5f8;
+            --ink-2: #c3c9d2;
+            --muted: #8c95a3;
+            --line: rgba(255, 255, 255, 0.08);
+            --fill: rgba(255, 255, 255, 0.06);
+            --fill-2: rgba(255, 255, 255, 0.1);
+            --accent: #ff6a33;
+            --accent-soft: rgba(255, 106, 51, 0.16);
+            --primary: #f3f5f8;
+            --card: rgba(255, 255, 255, 0.06);
+            --cta-1: #ff6a33;
+            --cta-2: #ff6a33;
+            --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 16px 36px -12px rgba(0, 0, 0, 0.75);
+            --shadow-sm: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 6px 16px -6px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Поверхні: чиста тінь з волосяною обвідкою, без внутрішніх відблисків. */
+        .glass { border: 0; box-shadow: var(--shadow); }
+        .num { letter-spacing: -0.01em; }
+
+        /* Підписи — звичайним регістром, як у системних застосунках. */
+        .eyebrow, .field .eyebrow {
+            text-transform: none;
+            letter-spacing: 0;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--muted);
+        }
+        .settings .set-title {
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-size: 0.7rem;
+        }
+
+        /* ---- Верхня панель ---- */
+        .searchbar, .sectors-btn { height: 52px; }
+        .searchbar { padding: 0 6px; }
+        .searchbar input { font-size: 1rem; font-weight: 500; }
+        .logo { width: 40px; height: 40px; }
+        .sectors-btn { min-width: 64px; padding: 0 16px; gap: 8px; border-radius: 99px; }
+        .sectors-btn .num { font: 700 1rem var(--font-num); }
+
+        /* ---- Права колонка: капсули однакової ширини ---- */
+        .rail { gap: 8px; }
+        .rail-group { border-radius: 23px; }
+        .rail-btn { width: 46px; height: 46px; }
+        .rail-btn + .rail-btn { border-top: 0; box-shadow: inset 0 0.5px 0 var(--line); }
+        .rail-btn.active { color: var(--accent); background: var(--accent-soft); }
+
+        /* ---- Нижня панель-прилад ---- */
+        .sheet { background: var(--surface); }
+        .grabber::before { background: var(--fill-2); opacity: 1; }
+        .station { padding-bottom: 12px; margin-bottom: 12px; }
+        .station-mark { width: 40px; height: 40px; border-radius: 13px; background: var(--card); }
+        .station.has-point .station-mark { background: var(--accent); color: #ffffff; box-shadow: 0 6px 14px -6px var(--accent); }
+        .station-value { font-size: 0.98rem; font-weight: 600; letter-spacing: -0.01em; }
+        .station.has-point .station-value { font: 600 0.98rem var(--font-num); font-variant-numeric: tabular-nums; }
+        .station-coords { font-size: 0.76rem; }
+        .station.has-address .station-value { font-family: var(--font-ui); }
+
+        .fields { gap: 8px; }
+        .field {
+            background: var(--card);
+            border: 1.5px solid transparent;
+            box-shadow: none;
+            border-radius: 16px;
+            padding: 8px 12px;
+            gap: 2px;
+        }
+        .field:focus-within { background: var(--card); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+        .field.invalid { border-color: var(--danger); background: var(--danger-soft); }
+        .field input { font-weight: 600; letter-spacing: -0.02em; }
+        .field.az input { font-weight: 600; font-size: 2.2rem; letter-spacing: -0.035em; }
+        .field.az.fit1 input { font-size: 1.9rem; }
+        .field.az.fit3 input { font-size: 1.6rem; }
+        .field .unit { color: var(--muted); font-weight: 600; }
+        .field.az .unit { font-weight: 500; font-size: 1.25rem; color: var(--muted); }
+        .az-point { background: var(--accent-soft); color: var(--accent); border-radius: 8px; font-weight: 700; }
+        .decl-line { color: var(--accent); font-weight: 600; }
+
+        .mode-toggle { background: var(--fill-2); box-shadow: none; }
+        .mode-toggle span.on { background: var(--surface-solid); color: var(--ink); box-shadow: 0 1px 3px rgba(13, 17, 23, 0.18); }
+        .nudge-btn { background: var(--surface-solid); box-shadow: 0 0 0 0.5px var(--line), 0 1px 3px rgba(13, 17, 23, 0.12); }
+        .nudge-btn:active { background: var(--accent-soft); color: var(--accent); }
+
+        /* Компас: чистий циферблат без важкого металу. */
+        .dial { filter: drop-shadow(0 6px 14px rgba(13, 17, 23, 0.14)); }
+        .dial .face-shade { stroke: transparent; }
+        .dial .tick { stroke: var(--muted); }
+        .dial .tick.mid { stroke: var(--ink-2); }
+        .dial .tick.major { stroke: var(--ink); }
+        .dial .cardinal { fill: var(--ink); }
+        .dial .cardinal.north { fill: var(--accent); }
+
+        /* Швидкі значення. */
+        .presets .chip, .chip {
+            border: 0;
+            box-shadow: none;
+            font-weight: 600;
+        }
+        .presets .chip { height: 36px; padding: 0 14px; background: var(--card); color: var(--ink-2); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+        .presets .chip.on { background: var(--primary); color: var(--primary-ink); }
+        .preset-switch { color: var(--muted); font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 0.82rem; }
+
+        /* Головна кнопка — суцільний сигнальний колір. */
+        .cta {
+            height: 54px;
+            border-radius: 18px;
+            background: var(--accent);
+            color: #ffffff;
+            font-size: 1.02rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            box-shadow: 0 10px 22px -10px var(--accent);
+        }
+        .sheet.editing .cta { background: var(--accent); }
+        .cta:disabled { background: var(--card); color: var(--muted); box-shadow: none; }
+
+        /* ---- Панелі та картки ---- */
+        .panel, .info-card, .layers-pop { border-radius: var(--r-xl); }
+        .panel-title { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.025em; }
+        .round-btn.solid { background: var(--card); }
+        .stat { background: var(--card); border-radius: 14px; }
+        .stat b { font: 700 1.05rem var(--font-num); font-variant-numeric: tabular-nums; }
+        .info-actions .chip { height: 40px; border-radius: 12px; background: var(--card); color: var(--ink); }
+        .info-actions .chip.primary { background: var(--primary); color: var(--primary-ink); }
+        .info-actions .chip.danger { background: var(--danger-soft); color: var(--danger); }
+        .list-tool { background: var(--card); border: 0; border-radius: 14px; }
+        .wedge-icon { background: var(--card); box-shadow: none; }
+        .settings .set-group { background: var(--card); border: 0; border-radius: 16px; }
+        .seg { background: var(--fill-2); }
+
+        /* ---- Мапа ---- */
+        .map-label {
+            font: 600 0.76rem var(--font-ui);
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.005em;
+            padding: 5px 10px 5px 7px;
+            background: rgba(255, 255, 255, 0.92);
+            color: #0d1117;
+            border: 0;
+            box-shadow: 0 0 0 0.5px rgba(13, 17, 23, 0.1), 0 4px 12px -4px rgba(13, 17, 23, 0.3);
+        }
+        .map-dark .map-label, .night .map-label { background: rgba(29, 33, 40, 0.92); color: #f3f5f8; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 4px 12px -4px rgba(0, 0, 0, 0.6); }
+        .map-label i { width: 9px; height: 9px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); }
+        .map-dark .map-label i, .night .map-label i { box-shadow: 0 0 0 2px rgba(29, 33, 40, 0.9); }
+
+        /* Масштаб — тонка лінійка без підкладки. */
+        .leaflet-control-scale-line {
+            background: transparent !important;
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+            border: 2px solid #0d1117 !important;
+            border-top: 0 !important;
+            border-radius: 0 0 3px 3px;
+            color: #0d1117;
+            font: 700 10px var(--font-num);
+            text-shadow: 0 0 3px #ffffff, 0 0 2px #ffffff;
+            padding: 0 6px 1px;
+        }
+        .map-dark .leaflet-control-scale-line, .night .leaflet-control-scale-line, .layer-satellite .leaflet-control-scale-line {
+            border-color: #f3f5f8 !important;
+            color: #f3f5f8;
+            text-shadow: 0 0 3px #000000, 0 0 2px #000000;
+        }
+
+        /* Сповіщення — капсула в тон інтерфейсу. */
+        .toast { background: #0d1117; font-weight: 600; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 14px 30px -10px rgba(0, 0, 0, 0.5); }
+        .toast button { color: var(--accent); }
+
+        /* Підпис маркера над кружком, коли під ним нижня панель. */
+        .pick.bubble-up .pick-bubble { top: auto; bottom: calc(100% + 2px); }
+
         /* ---------- Wide screens ---------- */
         @media (min-width: 760px) {
             .topbar { left: 16px; right: auto; width: 440px; top: calc(16px + var(--safe-t)); }
@@ -2446,7 +2674,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <div class="set-group">
             <div class="set-row">
                 <span class="set-label"><i class="set-ico" style="--ico:#5f6b7a"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></i><span>Azimuth Map</span></span>
-                <span class="set-value num">3a36d4325222</span>
+                <span class="set-value num">1ae1f86839b7</span>
             </div>
             <div class="about-line">Дані мап: OpenStreetMap, Visicom, Esri. Адреси: Visicom, OpenStreetMap Nominatim.
                 Магнітне схилення: World Magnetic Model 2025 (NOAA).</div>
@@ -3367,6 +3595,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         var h = state.hud ? Math.max(0, el.sheet.offsetHeight + bottom) : 0;
         if (window.innerWidth >= 760) h = 0;
         document.documentElement.style.setProperty('--sheet-h', Math.round(h) + 'px');
+        if (typeof placePickBubble === 'function') placePickBubble();
     }
     if ('ResizeObserver' in window) new ResizeObserver(updateSheetHeight).observe(el.sheet);
     window.addEventListener('resize', updateSheetHeight);
@@ -4045,6 +4274,18 @@ svg.leaflet-image-layer.leaflet-interactive path {
             '</div>';
     }
 
+    // Якщо маркер близько до нижньої панелі, підпис переносимо над кружок, щоб він не ховався під нею.
+    function placePickBubble() {
+        if (!pickMarker || !state.selected) return;
+        var root = pickMarker.getElement();
+        var pickEl = root && root.querySelector('.pick');
+        if (!pickEl) return;
+        var y = map.latLngToContainerPoint(pickMarker.getLatLng()).y;
+        var limit = map.getSize().y - (state.hud ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-h')) || 0) : 0);
+        pickEl.classList.toggle('bubble-up', y + 36 + 70 > limit);
+    }
+    map.on('move zoom', function () { placePickBubble(); });
+
     function updatePickCoords() {
         if (!pickMarker || !state.selected) return;
         var root = pickMarker.getElement();
@@ -4061,6 +4302,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         var bubble = root.querySelector('.pick-az');
         pickEl.style.setProperty('--pick-color', currentColor());
         updatePickCoords();
+        placePickBubble();
         if (v.az == null) {
             needle.hidden = true;
             bubble.textContent = '—';
@@ -4212,6 +4454,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 showStation(state.selected.lat, state.selected.lng, null);
                 updatePickCoords();
                 renderPreview(readInputs());
+                placePickBubble();
             });
             pickMarker.on('dragend', function () {
                 if (state.selected) lookupAddress(state.selected.lat, state.selected.lng);
