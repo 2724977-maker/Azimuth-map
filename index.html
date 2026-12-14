@@ -2419,6 +2419,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         .field.az input { font-weight: 600; font-size: 2.2rem; letter-spacing: -0.035em; }
         .field.az.fit1 input { font-size: 1.9rem; }
         .field.az.fit3 input { font-size: 1.6rem; }
+        /* Висота рядка азимута не залежить від розміру цифр — панель не смикається. */
+        .field.az .field-row { height: 42px; }
+        .field.az input { text-align: right; }
         .field .unit { color: var(--muted); font-weight: 600; }
         .field.az .unit { font-weight: 500; font-size: 1.25rem; color: var(--muted); }
         .az-point { background: var(--accent-soft); color: var(--accent); border-radius: 8px; font-weight: 700; }
@@ -2674,7 +2677,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <div class="set-group">
             <div class="set-row">
                 <span class="set-label"><i class="set-ico" style="--ico:#5f6b7a"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></i><span>Azimuth Map</span></span>
-                <span class="set-value num">1ae1f86839b7</span>
+                <span class="set-value num">aa3ac63ae18d</span>
             </div>
             <div class="about-line">Дані мап: OpenStreetMap, Visicom, Esri. Адреси: Visicom, OpenStreetMap Nominatim.
                 Магнітне схилення: World Magnetic Model 2025 (NOAA).</div>
@@ -3987,36 +3990,56 @@ svg.leaflet-image-layer.leaflet-interactive path {
     // Ширина поля — за справжньою шириною тексту в його шрифті. Одиниці «ch» (ширина нуля) на iPhone
     // зі шрифтом SF Pro Rounded не збігаються з шириною цифр, і третя цифра обрізалась.
     var measureEl = null;
-    function sizeInputs() {
+    function textWidth(input, text) {
         if (!measureEl) {
             measureEl = document.createElement('span');
             measureEl.setAttribute('aria-hidden', 'true');
             measureEl.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;padding:0;border:0';
             document.body.appendChild(measureEl);
         }
-        [el.azInput, el.distInput, el.widthInput].forEach(function (input) {
-            var cs = getComputedStyle(input);
-            measureEl.style.font = cs.font;
-            measureEl.style.fontFamily = cs.fontFamily;
-            measureEl.style.fontSize = cs.fontSize;
-            measureEl.style.fontWeight = cs.fontWeight;
-            measureEl.style.letterSpacing = cs.letterSpacing;
-            measureEl.style.fontVariantNumeric = cs.fontVariantNumeric;
-            measureEl.textContent = input.value || '0';
-            var w = measureEl.getBoundingClientRect().width;
-            // Запас на каретку й округлення; без вимірювання (шрифт ще не готовий) — старий спосіб.
-            input.style.width = w > 0 ? Math.ceil(w + 6) + 'px' : (Math.max(1, input.value.length) + 0.6) + 'ch';
-        });
-        fitAzRow();
+        var cs = getComputedStyle(input);
+        measureEl.style.fontFamily = cs.fontFamily;
+        measureEl.style.fontSize = cs.fontSize;
+        measureEl.style.fontWeight = cs.fontWeight;
+        measureEl.style.letterSpacing = cs.letterSpacing;
+        measureEl.style.fontVariantNumeric = cs.fontVariantNumeric;
+        measureEl.textContent = text;
+        return measureEl.getBoundingClientRect().width;
     }
 
-    // Рядок азимута на вузькому екрані: спершу ховаємо підказку сторони світу, потім зменшуємо цифри —
-    // число ніколи не обрізається і кнопки −/+ не виходять за край.
+    // Поле азимута завжди має місце щонайменше під три цифри: під час обертання компаса (9 → 10 → 100)
+    // число не штовхає підказку сторони світу й кнопки, і рядок не «стрибає».
+    function inputWidth(input) {
+        var text = input.value || '0';
+        var w = textWidth(input, text);
+        if (input === el.azInput) w = Math.max(w, textWidth(input, '000'));
+        return w > 0 ? Math.ceil(w + 6) + 'px' : (Math.max(input === el.azInput ? 3 : 1, text.length) + 0.6) + 'ch';
+    }
+
+    function sizeInputs() {
+        fitAzRow();
+        [el.azInput, el.distInput, el.widthInput].forEach(function (input) {
+            input.style.width = inputWidth(input);
+        });
+    }
+
+    // Рядок азимута на вузькому екрані: 1 — компактніше, 2 — без підказки сторони світу, 3 — менші цифри.
+    // Рівень обираємо для найширшого випадку (три цифри й найдовша підказка «ПдЗх»), тому під час
+    // обертання він не змінюється, а перераховується лише тоді, коли змінилась ширина екрана,
+    // положення панелі чи кількість символів понад три.
+    var azFitKey = null;
     function fitAzRow() {
         var f = el.azField;
+        var key = window.innerWidth + '|' + state.detent + '|' + Math.max(3, el.azInput.value.length) + '|' + (f.offsetWidth || 0);
+        if (key === azFitKey) return;
+        azFitKey = key;
         var row = el.azInput.parentNode;
+        var pt = document.getElementById('azPoint');
+        var savedPt = pt ? pt.textContent : '';
+        if (pt) pt.textContent = 'ПдЗх';
         f.classList.remove('fit1', 'fit2', 'fit3');
         function overflows() {
+            el.azInput.style.width = inputWidth(el.azInput);
             var limit = f.getBoundingClientRect().right - (parseFloat(getComputedStyle(f).paddingRight) || 0) + 0.5;
             var kids = row.children;
             for (var i = 0; i < kids.length; i++) {
@@ -4025,16 +4048,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
             }
             return false;
         }
-        function remeasure() {
-            measureEl.style.fontSize = getComputedStyle(el.azInput).fontSize;
-            measureEl.textContent = el.azInput.value || '0';
-            el.azInput.style.width = Math.ceil(measureEl.getBoundingClientRect().width + 6) + 'px';
-        }
         var steps = ['fit1', 'fit2', 'fit3'];
-        for (var i = 0; i < steps.length && overflows(); i++) {
-            f.classList.add(steps[i]);
-            remeasure();
-        }
+        for (var i = 0; i < steps.length && overflows(); i++) f.classList.add(steps[i]);
+        if (pt) pt.textContent = savedPt;
     }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { sizeInputs(); });
     window.addEventListener('resize', function () { sizeInputs(); });
