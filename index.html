@@ -1319,7 +1319,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         .field.invalid { border-color: var(--danger); background: var(--danger-soft); }
         .field-row { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
         .field input {
-            flex: 0 1 auto;
+            flex: 0 0 auto;
             width: 2ch;
             max-width: 100%;
             min-width: 1ch;
@@ -1339,6 +1339,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
         .field.az input { font-size: 2rem; }
         .field .unit { color: var(--muted); font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
         .field.az .unit { font-size: 1.1rem; }
+        /* Вузький рядок азимута: 1 — компактніші кнопки й цифри, 2 — без підказки сторони світу, 3 — менші цифри. */
+        .field.az.fit1 input { font-size: 1.75rem; }
+        .field.az.fit1 .field-row { gap: 3px; }
+        .field.az.fit1 .az-point { margin-left: 2px; padding: 3px 5px; }
+        .field.az.fit1 .nudge { gap: 4px; }
+        .field.az.fit1 .nudge-btn { width: 32px; height: 32px; }
+        .field.az.fit2 .az-point { display: none; }
+        .field.az.fit3 input { font-size: 1.5rem; }
 
         .presets {
             display: flex;
@@ -2438,7 +2446,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <div class="set-group">
             <div class="set-row">
                 <span class="set-label"><i class="set-ico" style="--ico:#5f6b7a"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></i><span>Azimuth Map</span></span>
-                <span class="set-value num">f84f065bd318</span>
+                <span class="set-value num">3a36d4325222</span>
             </div>
             <div class="about-line">Дані мап: OpenStreetMap, Visicom, Esri. Адреси: Visicom, OpenStreetMap Nominatim.
                 Магнітне схилення: World Magnetic Model 2025 (NOAA).</div>
@@ -3747,11 +3755,60 @@ svg.leaflet-image-layer.leaflet-interactive path {
         });
     });
 
+    // Ширина поля — за справжньою шириною тексту в його шрифті. Одиниці «ch» (ширина нуля) на iPhone
+    // зі шрифтом SF Pro Rounded не збігаються з шириною цифр, і третя цифра обрізалась.
+    var measureEl = null;
     function sizeInputs() {
+        if (!measureEl) {
+            measureEl = document.createElement('span');
+            measureEl.setAttribute('aria-hidden', 'true');
+            measureEl.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;padding:0;border:0';
+            document.body.appendChild(measureEl);
+        }
         [el.azInput, el.distInput, el.widthInput].forEach(function (input) {
-            input.style.width = (Math.max(1, input.value.length) + 0.3) + 'ch';
+            var cs = getComputedStyle(input);
+            measureEl.style.font = cs.font;
+            measureEl.style.fontFamily = cs.fontFamily;
+            measureEl.style.fontSize = cs.fontSize;
+            measureEl.style.fontWeight = cs.fontWeight;
+            measureEl.style.letterSpacing = cs.letterSpacing;
+            measureEl.style.fontVariantNumeric = cs.fontVariantNumeric;
+            measureEl.textContent = input.value || '0';
+            var w = measureEl.getBoundingClientRect().width;
+            // Запас на каретку й округлення; без вимірювання (шрифт ще не готовий) — старий спосіб.
+            input.style.width = w > 0 ? Math.ceil(w + 6) + 'px' : (Math.max(1, input.value.length) + 0.6) + 'ch';
         });
+        fitAzRow();
     }
+
+    // Рядок азимута на вузькому екрані: спершу ховаємо підказку сторони світу, потім зменшуємо цифри —
+    // число ніколи не обрізається і кнопки −/+ не виходять за край.
+    function fitAzRow() {
+        var f = el.azField;
+        var row = el.azInput.parentNode;
+        f.classList.remove('fit1', 'fit2', 'fit3');
+        function overflows() {
+            var limit = f.getBoundingClientRect().right - (parseFloat(getComputedStyle(f).paddingRight) || 0) + 0.5;
+            var kids = row.children;
+            for (var i = 0; i < kids.length; i++) {
+                var r = kids[i].getBoundingClientRect();
+                if (r.width && r.right > limit) return true;
+            }
+            return false;
+        }
+        function remeasure() {
+            measureEl.style.fontSize = getComputedStyle(el.azInput).fontSize;
+            measureEl.textContent = el.azInput.value || '0';
+            el.azInput.style.width = Math.ceil(measureEl.getBoundingClientRect().width + 6) + 'px';
+        }
+        var steps = ['fit1', 'fit2', 'fit3'];
+        for (var i = 0; i < steps.length && overflows(); i++) {
+            f.classList.add(steps[i]);
+            remeasure();
+        }
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { sizeInputs(); });
+    window.addEventListener('resize', function () { sizeInputs(); });
 
     /* ================= Panels ================= */
     function openPanel(name) {
@@ -3916,6 +3973,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         el.sheet.classList.toggle('mini', state.detent === 'mini');
         el.grabber.setAttribute('aria-expanded', String(state.detent === 'full'));
         updateSheetHeight();
+        sizeInputs();
     }
 
     // Плавний перехід між положеннями: запам'ятовуємо, де була панель, і анімуємо до нового місця.
