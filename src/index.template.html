@@ -1497,6 +1497,55 @@
         /* Картки (сектор, лінійка, пеленг) не накривають праву колонку кнопок — мапою можна користуватися далі. */
         .info-card { right: calc(var(--edge) + var(--safe-r) + 54px); }
 
+        /* ---------- Полірування: перемикач, кнопки карток, контраст на темній мапі ---------- */
+        /* Перемикач як в iOS — однаковий на iPhone, Android і комп'ютері. */
+        .set-row input[type="checkbox"] {
+            -webkit-appearance: none;
+            appearance: none;
+            position: relative;
+            width: 51px;
+            height: 31px;
+            margin: 0;
+            border-radius: 99px;
+            background: var(--fill-2);
+            box-shadow: inset 0 0 0 1px var(--line);
+            cursor: pointer;
+            transition: background 0.25s var(--ease), box-shadow 0.25s;
+        }
+        .set-row input[type="checkbox"]::before {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 27px;
+            height: 27px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18), 0 1px 1px rgba(0, 0, 0, 0.12);
+            transition: transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1);
+        }
+        .set-row input[type="checkbox"]:checked { background: #34c759; box-shadow: none; }
+        .set-row input[type="checkbox"]:checked::before { transform: translateX(20px); }
+        .set-row input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+        /* Дії в картці — рівна сітка, без «драбинки» з кнопок різної ширини. */
+        .info-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+        .info-actions .chip { justify-content: center; height: 38px; padding: 0 10px; }
+        .info-actions .chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+        /* Картка не накладається на відкриту панель чи меню шарів. */
+        .info-card { transition: opacity 0.2s var(--ease), transform 0.2s var(--ease); }
+        .overlay-open .info-card { opacity: 0; transform: translateY(-6px); pointer-events: none; }
+
+        /* Лінійка й позначка пеленга помітні і на темній мапі, і на супутнику. */
+        .map-label i.ink-dot { background: currentColor; }
+        .ruler-line { stroke: #0c1420; }
+        .map-dark .ruler-line, .night .ruler-line, .layer-satellite .ruler-line { stroke: #ffffff; }
+        .map-dark .fix-cross, .night .fix-cross, .layer-satellite .fix-cross { stroke: #ffffff; }
+
+        /* Підказка «мапа не завантажується» не накриває праву колонку кнопок. */
+        .tile-notice { left: calc(50% - 27px); width: calc(100% - 40px - 54px); }
+
         /* ---------- Меню секторів ---------- */
         /* Окремий екран поверх нижньої панелі, на всю доступну висоту. */
         #listPanel {
@@ -1938,7 +1987,7 @@
 <div class="tile-notice glass" id="tileNotice" hidden role="alert">
     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M3 3l18 18"/></svg>
     <strong>Мапа не завантажується</strong>
-    <p>Тайли мапи не отримано з інтернету. Якщо файл відкрито в застосунку Claude чи іншому переглядачі файлів, відкрийте сторінку в браузері (Chrome, Safari).</p>
+    <p>Немає зв’язку із сервером мапи. Перевірте інтернет — уже переглянуті ділянки доступні й без нього.</p>
     <button class="chip" type="button" id="tileRetryBtn">Спробувати ще раз</button>
 </div>
 
@@ -2022,7 +2071,7 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify({
                 sectors: state.sectors,
                 colorSeq: state.colorSeq,
-                layer: state.layer,
+                layer: state.layerPref || state.layer,
                 layerVersion: LAYER_PREF_VERSION,
                 visicomKey: state.visicomKey === VISICOM_KEY ? '' : state.visicomKey,
                 detent: state.detent,
@@ -2289,6 +2338,7 @@
         detent: ['full', 'mid', 'mini'].indexOf(saved.detent) >= 0 ? saved.detent : (saved.compact ? 'mid' : 'full'),
         editingId: null,
         editColor: null,
+        preEdit: null,
         azMode: saved.azMode === 'mag' ? 'mag' : 'true',
         mapLook: ['auto', 'light', 'dark', 'night'].indexOf(saved.mapLook) >= 0 ? saved.mapLook : 'auto',
         sound: saved.sound !== false,
@@ -2362,6 +2412,7 @@
         return 'https://tms{s}.visicom.ua/2.0.0/planet3/base/{z}/{x}/{y}.png?lang=uk' + (key ? '&key=' + encodeURIComponent(key) : '');
     }
     if (!LAYERS[state.layer]) state.layer = 'visicom';
+    state.layerPref = state.layer;
 
     // Якщо джерело тайлів недоступне (блокування, ліміт, немає мережі) — автоматично перемикаємось на інше.
     var tileStats = {};
@@ -2376,10 +2427,15 @@
             var st = tileStats[key];
             st.err++;
             if (key !== state.layer || st.ok > 0 || st.err < 4 || failedLayers[key]) return;
+            // Без інтернету інші шари теж не завантажаться: не перебираємо їх, а показуємо підказку.
+            if (navigator.onLine === false) {
+                el.tileNotice.hidden = false;
+                return;
+            }
             failedLayers[key] = true;
             var next = LAYER_ORDER.filter(function (k) { return !failedLayers[k]; })[0];
             if (next) {
-                setLayer(next);
+                setLayer(next, true);
                 toast('Шар «' + LAYERS[key].name + '» недоступний — увімкнено «' + LAYERS[next].name + '»');
             } else {
                 el.tileNotice.hidden = false;
@@ -2387,9 +2443,11 @@
         });
     });
 
-    function setLayer(key) {
+    // auto = true — тимчасове перемикання через недоступність шару: вибір користувача не змінюємо.
+    function setLayer(key, auto) {
         if (map.hasLayer(LAYERS[state.layer].layer)) map.removeLayer(LAYERS[state.layer].layer);
         state.layer = key;
+        if (!auto) state.layerPref = key;
         tileStats[key].ok = 0;
         tileStats[key].err = 0;
         LAYERS[key].layer.addTo(map);
@@ -2503,13 +2561,18 @@
         renderVisicomKey();
     }
 
+    // Повторна спроба — з шаром, який обрав користувач (а не завжди з першим у списку).
     function retryTiles() {
         failedLayers = {};
         el.tileNotice.hidden = true;
-        setLayer(LAYER_ORDER[0]);
+        var key = LAYERS[state.layerPref] ? state.layerPref : LAYER_ORDER[0];
+        setLayer(key, true);
+        LAYERS[key].layer.redraw();
     }
     $('tileRetryBtn').addEventListener('click', retryTiles);
-    window.addEventListener('online', retryTiles);
+    window.addEventListener('online', function () {
+        if (!el.tileNotice.hidden || state.layer !== state.layerPref) retryTiles();
+    });
 
     L.control.scale({ imperial: false, position: 'bottomleft', maxWidth: 110 }).addTo(map);
     map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
@@ -2722,6 +2785,9 @@
        <input type="checkbox" switch> дає легкий відгук Taptic Engine (iOS 18+). */
     var IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var lastHaptic = 0;
+    // На iPhone фільтр типів у виборі файлу робить .geojson сірими (невідомий тип) — приймаємо будь-який
+    // файл, а вміст перевіряємо самі під час імпорту.
+    if (IS_IOS) el.importInput.removeAttribute('accept');
 
     function haptic() {
         var now = Date.now();
@@ -3031,6 +3097,12 @@
         el.settingsBtn.setAttribute('aria-expanded', String(name === 'settings'));
         if (name === 'settings') renderVisicomKey();
         if (name) closeLayers();
+        syncOverlay();
+    }
+
+    // Поки відкрита панель чи меню шарів, картка на мапі ховається, щоб вони не накладались.
+    function syncOverlay() {
+        document.body.classList.toggle('overlay-open', anyPanelOpen() || !el.layersPop.hidden);
     }
 
     function anyPanelOpen() {
@@ -3060,6 +3132,9 @@
         else if (anyPanelOpen()) {
             closePanels();
             el.searchInput.blur();
+        } else if (!el.infoCard.hidden) {
+            if (cardOwner === 'sector') closeSectorCard();
+            else if (cardOwner === 'fix') hideCard('fix');
         } else if (state.selected) clearSelection();
     });
 
@@ -3277,6 +3352,7 @@
     var addressCache = {};
     var addressTimer = null;
     var addressSeq = 0;
+    var visicomDataRefused = false;
 
     // Повна адреса так, як її дає Visicom: тип і назва вулиці (зі старою назвою в дужках), будинок, населений пункт.
     function shortStreet(p) {
@@ -3306,7 +3382,8 @@
         var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=uk' +
             '&lat=' + lat.toFixed(6) + '&lon=' + lng.toFixed(6);
         return fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
-            return res.ok ? res.json() : {};
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
         }).then(function (d) {
             var a = (d && d.address) || {};
             var street = a.road || a.pedestrian || a.footway || a.square || a.neighbourhood || a.suburb;
@@ -3343,22 +3420,26 @@
         var key = lat.toFixed(4) + ',' + lng.toFixed(4);
         if (addressCache[key] !== undefined) return Promise.resolve(addressCache[key]);
         if (!navigator.onLine) return Promise.resolve('');
-        var p = (function () {
-            var visicom = VISICOM_DATA_KEY
-                ? fetch('https://api.visicom.ua/data-api/5.0/uk/geocode.json?categories=adr_address&near=' +
-                    lng.toFixed(6) + ',' + lat.toFixed(6) + '&r=80&l=1&key=' + VISICOM_DATA_KEY)
-                    .then(function (res) { return res.ok ? res.json() : {}; })
-                    .then(function (data) { return data && data.properties ? shortStreet(data.properties) : ''; })
-                    .catch(function () { return ''; })
-                : Promise.resolve('');
-            return visicom.then(function (addr) {
-                return addr || osmAddress(lat, lng).catch(function () { return ''; });
-            }).then(function (addr) {
-                addressCache[key] = addr || '';
-                return addressCache[key];
-            }).catch(function () { return ''; });
-        })();
-        return p;
+        var visicom = VISICOM_DATA_KEY && !visicomDataRefused
+            ? fetch('https://api.visicom.ua/data-api/5.0/uk/geocode.json?categories=adr_address&near=' +
+                lng.toFixed(6) + ',' + lat.toFixed(6) + '&r=80&l=1&key=' + VISICOM_DATA_KEY)
+                .then(function (res) {
+                    // Ключ не прийнято — більше не питаємо Visicom у цьому сеансі, одразу йдемо до OSM.
+                    if (res.status === 401 || res.status === 403) visicomDataRefused = true;
+                    return res.ok ? res.json() : {};
+                })
+                .then(function (data) { return data && data.properties ? shortStreet(data.properties) : ''; })
+                .catch(function () { return ''; })
+            : Promise.resolve('');
+        return visicom.then(function (addr) {
+            return addr || osmAddress(lat, lng);
+        }).then(function (addr) {
+            addressCache[key] = addr || '';
+            return addressCache[key];
+        }, function () {
+            // Помилка мережі: не запам'ятовуємо порожню адресу, щоб спробувати знову пізніше.
+            return '';
+        });
     }
 
     // Адреси станцій у списку підтягуємо по черзі (не частіше раза на секунду — правило OpenStreetMap).
@@ -3540,6 +3621,9 @@
         if (state.picking) setPicking(false);
         closePanels();
         if (state.tool === 'ruler') setRuler(false);
+        if (!state.editingId) {
+            state.preEdit = { azMode: state.azMode, az: el.azInput.value, dist: el.distInput.value, width: el.widthInput.value };
+        }
         state.editingId = id;
         state.editColor = s.color;
         state.azMode = s.magAz != null ? 'mag' : 'true';
@@ -3558,12 +3642,21 @@
         map.flyToBounds(sectorBounds([s]), fitOptions());
     }
 
+    // Після редагування повертаємо форму й режим азимута, як були до нього.
     function exitEdit() {
+        var pre = state.preEdit;
+        state.preEdit = null;
         state.editingId = null;
         state.editColor = null;
         el.editBar.hidden = true;
         el.sheet.classList.remove('editing');
         el.ctaText.textContent = 'Встановити сектор';
+        if (pre) {
+            state.azMode = pre.azMode;
+            el.azInput.value = pre.az;
+            el.distInput.value = pre.dist;
+            el.widthInput.value = pre.width;
+        }
         renderSectors();
         refreshForm();
     }
@@ -3605,6 +3698,7 @@
         state.sectors.forEach(function (s, i) { if (s.id === id) idx = i; });
         if (idx < 0) return;
         var removed = state.sectors.splice(idx, 1)[0];
+        delete state.picked[id];
         if (state.editingId === id) exitEdit();
         if (state.cardSectorId === id) {
             state.cardSectorId = null;
@@ -3626,6 +3720,12 @@
         if (!state.sectors.length) return;
         state.fix = null;
         renderFix();
+        if (state.editingId) exitEdit();
+        if (state.picking) setPicking(false);
+        if (state.cardSectorId) {
+            state.cardSectorId = null;
+            hideCard('sector');
+        }
         var backup = state.sectors.slice();
         state.sectors = [];
         renderSectors();
@@ -4107,7 +4207,7 @@
         });
         m.on('drag', function (e) {
             var ll = e.target.getLatLng();
-            state.ruler[key] = [ll.lat, ll.lng];
+            state.ruler[key] = [ll.lat, L.Util.wrapNum(ll.lng, [-180, 180], true)];
             renderRuler(true);
         });
         return m;
@@ -4138,14 +4238,14 @@
         var dist = distanceBetween(a[0], a[1], b[0], b[1]);
         var fwd = bearingBetween(a[0], a[1], b[0], b[1]);
         var back = bearingBetween(b[0], b[1], a[0], a[1]);
-        L.polyline([a, b], { color: '#0c1420', weight: 3, opacity: 0.85, dashArray: '8 6', interactive: false }).addTo(rulerLayer);
+        L.polyline([a, b], { className: 'ruler-line', color: '#0c1420', weight: 3, opacity: 0.85, dashArray: '8 6', interactive: false }).addTo(rulerLayer);
         var mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         L.marker(mid, {
             interactive: false, keyboard: false, isLabel: true,
-            icon: L.divIcon({ className: 'label-icon', iconSize: [0, 0], html: '<div class="map-label"><i style="background:#0c1420"></i>' + fmtDist(dist) + ' · ' + fmtDeg(fwd) + '</div>' })
+            icon: L.divIcon({ className: 'label-icon', iconSize: [0, 0], html: '<div class="map-label"><i class="ink-dot"></i>' + fmtDist(dist) + ' · ' + fmtDeg(fwd) + '</div>' })
         }).addTo(rulerLayer);
 
-        var grid = h('div', 'info-grid');
+        var grid = h('div', 'info-grid three');
         grid.appendChild(statBox(fmtDist(dist), 'Відстань'));
         grid.appendChild(statBox(fmtDeg(fwd), magNote('Азимут А → Б', fwd, a[0], a[1])));
         grid.appendChild(statBox(fmtDeg(back), magNote('Зворотний', back, b[0], b[1])));
@@ -4322,7 +4422,7 @@
             icon: L.divIcon({
                 className: 'tool-icon', iconSize: [0, 0],
                 html: '<svg class="fix-mark" viewBox="-18 -18 36 36"><circle r="13" fill="#ff5b2e" fill-opacity=".18" stroke="#ff5b2e" stroke-width="2"/>' +
-                    '<path d="M0-17v9M0 8v9M-17 0h9M8 0h9" stroke="#0c1420" stroke-width="2.5" stroke-linecap="round"/><circle r="3.5" fill="#ff5b2e" stroke="#fff" stroke-width="1.5"/></svg>'
+                    '<path class="fix-cross" d="M0-17v9M0 8v9M-17 0h9M8 0h9" stroke="#0c1420" stroke-width="2.5" stroke-linecap="round"/><circle r="3.5" fill="#ff5b2e" stroke="#fff" stroke-width="1.5"/></svg>'
             })
         }).addTo(fixLayer);
         mark.on('click', function () { showFixCard(); });
@@ -4386,17 +4486,39 @@
                 geometry: geometry
             };
         });
-        var blob = new Blob([JSON.stringify({ type: 'FeatureCollection', features: features }, null, 2)], { type: 'application/geo+json' });
+        var text = JSON.stringify({ type: 'FeatureCollection', features: features }, null, 2);
+        var stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        var fileName = 'azimuth-sectors-' + stamp + '.geojson';
+        var count = state.sectors.length;
+        // На телефоні — системне меню «Поділитися» (зберегти у Файли, надіслати в месенджер):
+        // застосунок з екрана «Додому» на iPhone не вміє завантажувати файли звичайним способом.
+        if ((IS_IOS || /Android/i.test(navigator.userAgent)) && typeof File === 'function' && navigator.canShare) {
+            try {
+                var file = new File([text], fileName, { type: 'application/json' });
+                if (navigator.canShare({ files: [file] })) {
+                    navigator.share({ files: [file], title: 'Сектори Azimuth Map' }).then(function () {
+                        toast('Експортовано секторів: ' + count);
+                    }, function (err) {
+                        if (!err || err.name !== 'AbortError') downloadText(text, fileName, count);
+                    });
+                    return;
+                }
+            } catch (e) { /* далі — звичайне завантаження */ }
+        }
+        downloadText(text, fileName, count);
+    }
+
+    function downloadText(text, fileName, count) {
+        var blob = new Blob([text], { type: 'application/geo+json' });
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
-        var stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
         a.href = url;
-        a.download = 'azimuth-sectors-' + stamp + '.geojson';
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-        toast('Експортовано секторів: ' + state.sectors.length);
+        toast('Експортовано секторів: ' + count);
     }
 
     function importData(json) {
@@ -4730,6 +4852,7 @@
     function closeLayers() {
         el.layersPop.hidden = true;
         el.layerBtn.setAttribute('aria-expanded', 'false');
+        syncOverlay();
     }
 
     el.layerBtn.addEventListener('click', function () {
@@ -4742,6 +4865,7 @@
         }
         el.layersPop.hidden = !open;
         el.layerBtn.setAttribute('aria-expanded', String(open));
+        syncOverlay();
     });
 
     /* ================= Моє місцезнаходження з напрямком погляду ================= */
